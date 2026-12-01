@@ -71,12 +71,21 @@ export default async function (pi: ExtensionAPI) {
     });
   }
 
+  // An unreachable Magpie must not block startup; refreshModels picks the catalog up later.
+  let models: Awaited<ReturnType<typeof discover>> = [];
+  try {
+    models = await discover(new AbortController().signal);
+  } catch (error) {
+    const message = `Magpie unavailable, starting without its models: ${(error as Error).message}`;
+    pi.on("session_start", (_event, ctx) => ctx.ui.notify(message, "warning"));
+  }
+
   pi.registerProvider("magpie", {
     name: config.name,
     baseUrl: config.baseUrl,
     apiKey: config.apiKey,
     api: "openai-completions",
-    models: await discover(new AbortController().signal),
+    models,
     refreshModels: ({ signal }) => discover(signal),
   });
 }
